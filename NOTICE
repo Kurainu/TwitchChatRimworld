@@ -13,3 +13,6 @@ retained as MIT requires:
   - Interaction Bubbles by Jaxe-Dev (MIT), covering the on-map speech-bubble
     rendering in Source/TwitchChat/TwitchChat/Interface/ and the related Harmony
     patches.
+
+  - Json.NET (Newtonsoft.Json) by James Newton-King (MIT). Merged into the mod
+    assembly and internalized at build time

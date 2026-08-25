@@ -1,5 +1,6 @@
 using HarmonyLib;
 using TwitchChat.Chat;
+using TwitchChat.Overlay;
 using Verse;
 
 namespace TwitchChat.Patch;
@@ -11,5 +12,6 @@ internal static class Verse_Root_Shutdown
 	private static void Prefix()
 	{
 		TwitchClient.Shutdown();
+		OverlayServer.Stop();
 	}
 }

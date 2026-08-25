@@ -18,6 +18,9 @@
     <PackageReference Include="Krafs.Rimworld.Ref" Version="1.6.4871" />
     <PackageReference Include="Lib.Harmony" Version="2.3.6" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- Bundled and internalized into TwitchChat.dll (see ILRepackNewtonsoft) -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" GeneratePathProperty="true" />
+    <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.34.2" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- modfiles/TwitchChatRimworld is the drop-in mod folder (About, Languages, 1.6, ...). Drop the
@@ -25,6 +28,28 @@
   <PropertyGroup>
     <ModFilesDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../modfiles/TwitchChatRimworld'))</ModFilesDir>
   </PropertyGroup>
+
+  <!-- Merge Newtonsoft into the mod assembly and mark its types internal. Runs after Build and before the
+       copy/deploy so everything downstream ships the single merged DLL. -->
+  <Target Name="ILRepackNewtonsoft" AfterTargets="Build" BeforeTargets="CopyAssemblyToModFiles">
+    <ItemGroup>
+      <IlrInput Include="$(TargetPath)" />
+      <IlrInput Include="$(PkgNewtonsoft_Json)\lib\net45\Newtonsoft.Json.dll" />
+      <!-- Dirs of every resolved reference (Assembly-CSharp, UnityEngine, 0Harmony, framework) so ILRepack can
+           resolve the primary assembly's externals; they stay external, only Newtonsoft is merged/internalized. -->
+      <IlrLibDir Include="@(ReferencePath->'%(RootDir)%(Directory)'->Distinct())" />
+      <IlrLibDir Include="$(TargetDir)" />
+    </ItemGroup>
+    <ILRepack
+      Internalize="true"
+      Parallel="true"
+      DebugInfo="false"
+      InputAssemblies="@(IlrInput)"
+      TargetKind="Dll"
+      LibraryPath="@(IlrLibDir)"
+      OutputFile="$(TargetPath)" />
+    <Message Importance="high" Text="[TwitchChat] merged Newtonsoft (internal) into $(TargetFileName)" />
+  </Target>
 
   <Target Name="CopyAssemblyToModFiles" AfterTargets="Build">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModFilesDir)/1.6/Assemblies" SkipUnchangedFiles="false" />
