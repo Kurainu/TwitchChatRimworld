@@ -5,12 +5,15 @@ namespace TwitchChat.Overlay;
 internal class SnapshotDto
 {
 	public string Channel { get; set; }
+	public string ChannelId { get; set; }
 	public List<PawnDto> Pawns { get; set; } = new List<PawnDto>();
 }
 
 internal class PawnDto
 {
+	public int Id { get; set; }
 	public string Login { get; set; }
+	public string Uid { get; set; }
 	public string Display { get; set; }
 	public string Name { get; set; }
 	public string Kind { get; set; }

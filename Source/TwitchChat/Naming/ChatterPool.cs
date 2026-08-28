@@ -14,6 +14,7 @@ internal static class ChatterPool
 	private static readonly List<string> consumed = new List<string>();
 	private static readonly List<string> eternal = new List<string>();
 	private static readonly Dictionary<string, string> displays = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+	private static readonly Dictionary<string, string> userIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
 	// Logins are case-insensitive; keep the first casing seen, no duplicates.
 	private static bool ContainsIgnoreCase(List<string> list, string login)
@@ -21,8 +22,8 @@ internal static class ChatterPool
 		return list.Any(x => string.Equals(x, login, StringComparison.OrdinalIgnoreCase));
 	}
 
-	// Record a chatter by login and its latest display (from the read thread).
-	public static void Add(string login, string display)
+	// Record a chatter by login, its latest display, and its stable Twitch user-id (from the read thread).
+	public static void Add(string login, string display, string userId)
 	{
 		if (string.IsNullOrEmpty(login)) return;
 
@@ -37,6 +38,10 @@ internal static class ChatterPool
 				eternal.Add(login);
 			}
 			displays[login] = string.IsNullOrEmpty(display) ? login : display;
+			if (!string.IsNullOrEmpty(userId))
+			{
+				userIds[login] = userId;
+			}
 
 			if (consumed.Count > maxTracked)
 			{
@@ -58,6 +63,17 @@ internal static class ChatterPool
 		}
 	}
 
+	// Stable Twitch user-id for a login, or "" if we haven't seen a tagged message from them.
+	public static string UserIdFor(string login)
+	{
+		if (string.IsNullOrEmpty(login)) return "";
+		lock (gate)
+		{
+			if (userIds.TryGetValue(login, out string u)) return u;
+			return "";
+		}
+	}
+
 	// drop every tracked chatter, e.g. when the channel changes
 	public static void Clear()
 	{
@@ -66,6 +82,7 @@ internal static class ChatterPool
 			consumed.Clear();
 			eternal.Clear();
 			displays.Clear();
+			userIds.Clear();
 		}
 	}
 
@@ -143,6 +160,7 @@ internal static class ChatterPool
 		if (!ContainsIgnoreCase(consumed, login) && !ContainsIgnoreCase(eternal, login))
 		{
 			displays.Remove(login);
+			userIds.Remove(login);
 		}
 	}
 }

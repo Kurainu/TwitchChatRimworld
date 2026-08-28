@@ -7,11 +7,14 @@ namespace TwitchChat.Naming;
 public class TwitchLinks : GameComponent
 {
 	private Dictionary<Pawn, string> links = new Dictionary<Pawn, string>();
+	private Dictionary<Pawn, string> userIds = new Dictionary<Pawn, string>();
 	private Dictionary<Pawn, Name> originalNames = new Dictionary<Pawn, Name>();
 
 	// Scribe working lists for the reference/deep collection modes.
 	private List<Pawn> linkPawnsWork;
 	private List<string> linkChatterWork;
+	private List<Pawn> userIdPawnsWork;
+	private List<string> userIdValueWork;
 	private List<Pawn> namePawnsWork;
 	private List<Name> nameValueWork;
 
@@ -26,6 +29,13 @@ public class TwitchLinks : GameComponent
 	// The chatter's login (stable identity) linked to a pawn, used to route messages.
 	public string LoginFor(Pawn pawn) => pawn != null && links.TryGetValue(pawn, out string c) ? c : null;
 
+	// Stable Twitch user-id captured for this pawn's chatter at link time, or "" if none was known.
+	public string UserIdFor(Pawn pawn)
+	{
+		if (pawn != null && userIds.TryGetValue(pawn, out string u)) return u;
+		return "";
+	}
+
 	public IEnumerable<Pawn> LinkedPawns => links.Keys;
 
 	// Link a pawn to a chatter's login and show its display name; remembers the real name for unlink.
@@ -38,6 +48,7 @@ public class TwitchLinks : GameComponent
 			originalNames[pawn] = pawn.Name;
 		}
 		links[pawn] = login;
+		userIds[pawn] = ChatterPool.UserIdFor(login);
 		string shown = string.IsNullOrEmpty(display) ? login : display;
 		pawn.Name = DisplayName(pawn, shown);
 
@@ -63,6 +74,7 @@ public class TwitchLinks : GameComponent
 		}
 
 		links.Remove(pawn);
+		userIds.Remove(pawn);
 		originalNames.Remove(pawn);
 
 		if (login != null && Prefs.DevMode)
@@ -76,6 +88,7 @@ public class TwitchLinks : GameComponent
 		if (pawn == null) return;
 
 		links.Remove(pawn);
+		userIds.Remove(pawn);
 		originalNames.Remove(pawn);
 	}
 
@@ -90,11 +103,13 @@ public class TwitchLinks : GameComponent
 	public override void ExposeData()
 	{
 		Scribe_Collections.Look(ref links, "twitchLinks", LookMode.Reference, LookMode.Value, ref linkPawnsWork, ref linkChatterWork);
+		Scribe_Collections.Look(ref userIds, "twitchUserIds", LookMode.Reference, LookMode.Value, ref userIdPawnsWork, ref userIdValueWork);
 		Scribe_Collections.Look(ref originalNames, "twitchOriginalNames", LookMode.Reference, LookMode.Deep, ref namePawnsWork, ref nameValueWork);
 
 		if (Scribe.mode != LoadSaveMode.PostLoadInit) return;
 
 		links ??= new Dictionary<Pawn, string>();
+		userIds ??= new Dictionary<Pawn, string>();
 		originalNames ??= new Dictionary<Pawn, Name>();
 
 		// drop dead links; old saves stored the display here, so lower-case it to the login (routing key only, not the shown name)
@@ -109,6 +124,13 @@ public class TwitchLinks : GameComponent
 			if (lowered != links[p])
 			{
 				links[p] = lowered;
+			}
+		}
+		foreach (Pawn p in userIds.Keys.ToList())
+		{
+			if (p == null)
+			{
+				userIds.Remove(p);
 			}
 		}
 		foreach (Pawn p in originalNames.Keys.ToList())

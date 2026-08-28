@@ -20,6 +20,7 @@ internal static class TwitchClient
 	private static string emoteLoadError;
 	public static string LastMessage = "";
 	public static string CurrentChannel => client.Channel;
+	public static string CurrentRoomId => client.RoomId;
 
 	// Known service bots, matched by login; skipped by default (ignoreServiceBots).
 	private static readonly HashSet<string> ServiceBots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -205,7 +206,7 @@ internal static class TwitchClient
 
 		LastMessage = $"{line.Display}: {line.Message}";
 
-		ChatNamer.OnMessage(line.Login, line.Display, emotes.Parse(line.Message, line.Emotes));
+		ChatNamer.OnMessage(line.Login, line.Display, line.UserId, emotes.Parse(line.Message, line.Emotes));
 	}
 
 	private static bool IsBlacklisted(string user, List<string> blacklist)

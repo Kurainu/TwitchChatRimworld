@@ -22,7 +22,11 @@ internal static class PawnStatsSnapshot
 
 	public static SnapshotDto Build()
 	{
-		var snap = new SnapshotDto { Channel = TwitchClient.CurrentChannel ?? "" };
+		var snap = new SnapshotDto
+		{
+			Channel = TwitchClient.CurrentChannel ?? "",
+			ChannelId = TwitchClient.CurrentRoomId ?? "",
+		};
 
 		TwitchLinks store = TwitchLinks.Instance;
 		if (store == null) return snap;
@@ -32,7 +36,10 @@ internal static class PawnStatsSnapshot
 			if (pawn == null) continue;
 			try
 			{
-				snap.Pawns.Add(Describe(pawn, store.LoginFor(pawn)));
+				string login = store.LoginFor(pawn);
+				string uid = store.UserIdFor(pawn);
+				if (string.IsNullOrEmpty(uid)) uid = ChatterPool.UserIdFor(login);
+				snap.Pawns.Add(Describe(pawn, login, uid));
 			}
 			catch (Exception ex)
 			{
@@ -43,11 +50,13 @@ internal static class PawnStatsSnapshot
 		return snap;
 	}
 
-	private static PawnDto Describe(Pawn pawn, string login)
+	private static PawnDto Describe(Pawn pawn, string login, string uid)
 	{
 		var p = new PawnDto
 		{
+			Id = pawn.thingIDNumber,
 			Login = login ?? "",
+			Uid = uid,
 			Display = ChatterPool.DisplayFor(login),
 			Name = pawn.LabelShortCap,
 			Kind = Kind(pawn),

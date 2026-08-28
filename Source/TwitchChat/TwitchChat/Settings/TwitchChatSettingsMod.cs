@@ -18,12 +18,13 @@ public class TwitchChatSettingsMod : Verse.Mod
 	private readonly Settings settings;
 
 	// fixed height a bit above the fully expanded panel (measured ~1160px, plus headroom for longer translations); measuring live column-breaks Listing_Standard and blanks the panel on a toggle
-	private const float ContentHeight = 1250f;
+	private const float ContentHeight = 1350f;
 
 	private static Vector2 scrollPosition = Vector2.zero;
 	private static Vector2 blacklistScroll = Vector2.zero;
 	private static string durationBuffer;
 	private static string blacklistAddBuffer = "";
+	private static bool showIngestKey;
 
 	public TwitchChatSettingsMod(ModContentPack content)
 		: base(content)
@@ -58,6 +59,7 @@ public class TwitchChatSettingsMod : Verse.Mod
 		DrawNamingSection(listing);
 		DrawMessagesSection(listing);
 		DrawCommandsSection(listing);
+		DrawExtensionSection(listing);
 
 		listing.End();
 		Widgets.EndScrollView();
@@ -242,6 +244,37 @@ public class TwitchChatSettingsMod : Verse.Mod
 		{
 			settings.blacklist.Add(name);
 		}
+	}
+
+	private void DrawExtensionSection(Listing_Standard listing)
+	{
+		Header(listing, "TwitchChat_Set_ExtHeader".Translate());
+		listing.Label("TwitchChat_Set_IngestKey".Translate());
+
+		Rect row = listing.GetRect(28f);
+		const float toggleWidth = 80f;
+		Rect fieldRect = new Rect(row.x, row.y, row.width - toggleWidth - 6f, row.height);
+		Rect toggleRect = new Rect(fieldRect.xMax + 6f, row.y, toggleWidth, row.height);
+
+		// masked by default so the key can't leak on stream; Show flips to a plain field to check it
+		string current = settings.ingestKey ?? "";
+		if (showIngestKey)
+		{
+			settings.ingestKey = Widgets.TextField(fieldRect, current);
+		}
+		else
+		{
+			settings.ingestKey = GUI.PasswordField(fieldRect, current, '*');
+		}
+
+		string toggleLabel = "TwitchChat_Set_IngestKeyShow".Translate();
+		if (showIngestKey) toggleLabel = "TwitchChat_Set_IngestKeyHide".Translate();
+		if (Widgets.ButtonText(toggleRect, toggleLabel))
+		{
+			showIngestKey = !showIngestKey;
+		}
+
+		listing.SubLabel("TwitchChat_Set_IngestKeyDesc".Translate(), 1f);
 	}
 
 	// Checkbox with an on/off-dependent sublabel.

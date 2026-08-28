@@ -76,4 +76,10 @@
   <TwitchChat_Set_BlacklistRemoveBtn>Remove</TwitchChat_Set_BlacklistRemoveBtn>
   <TwitchChat_Set_BlacklistEmpty>No one is blacklisted.</TwitchChat_Set_BlacklistEmpty>
 
+  <TwitchChat_Set_ExtHeader>Twitch extension</TwitchChat_Set_ExtHeader>
+  <TwitchChat_Set_IngestKey>Ingest key</TwitchChat_Set_IngestKey>
+  <TwitchChat_Set_IngestKeyShow>Show</TwitchChat_Set_IngestKeyShow>
+  <TwitchChat_Set_IngestKeyHide>Hide</TwitchChat_Set_IngestKeyHide>
+  <TwitchChat_Set_IngestKeyDesc>Copy the key from the extension's config page and paste it here.</TwitchChat_Set_IngestKeyDesc>
+
 </LanguageData>

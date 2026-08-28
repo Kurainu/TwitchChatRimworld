@@ -11,12 +11,13 @@ namespace TwitchChat.Chat;
 // one parsed chat line, read thread to game thread; Emotes is null when the line had no emote tag (the common case)
 public readonly struct ChatLine
 {
-	public readonly string Login, Display, Message, Raw;
+	public readonly string Login, Display, UserId, Message, Raw;
 	public readonly Emote[] Emotes;
-	public ChatLine(string login, string display, string message, string raw, Emote[] emotes)
+	public ChatLine(string login, string display, string userId, string message, string raw, Emote[] emotes)
 	{
 		Login = login;
 		Display = display;
+		UserId = userId;
 		Message = message;
 		Raw = raw;
 		Emotes = emotes;
@@ -213,9 +214,10 @@ public sealed class TwitchChatSocket : IDisposable
 			string message = body.Length > 1 ? body[1] : "";
 			string login = NickOf(parts[0]);
 			string display = tags != null && !string.IsNullOrEmpty(tags.DisplayName) ? tags.DisplayName : login;
+			string userId = tags?.UserId;
 			List<Emote> spans = tags?.Emotes;
 			Emote[] emotes = spans != null && spans.Count > 0 ? spans.ToArray() : null;
-			inbox.Enqueue(new ChatLine(login, display, message, raw, emotes));
+			inbox.Enqueue(new ChatLine(login, display, userId, message, raw, emotes));
 			while (inbox.Count > MaxQueued && inbox.TryDequeue(out _)) { } // drop oldest if the drain fell behind
 			break;
 		}

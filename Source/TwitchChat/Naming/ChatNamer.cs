@@ -35,9 +35,9 @@ internal static class ChatNamer
 		return true;
 	}
 
-	public static void OnMessage(string login, string display, List<ChatSegment> segments)
+	public static void OnMessage(string login, string display, string userId, List<ChatSegment> segments)
 	{
-		ChatterPool.Add(login, display);
+		ChatterPool.Add(login, display, userId);
 		ChatBubbles.Post(login, segments);
 	}
 
