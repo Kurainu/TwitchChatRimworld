@@ -186,21 +186,64 @@ internal static class PawnStatsSnapshot
 
 	private static SocialDto Social(Pawn pawn)
 	{
-		var relations = new List<RelationDto>();
-		foreach (DirectPawnRelation r in pawn.relations.DirectRelations)
+		var entries = new List<RelationDto>();
+
+		if (pawn.RaceProps.Humanlike)
 		{
-			var rel = new RelationDto { Relation = r.def.label };
-			if (r.otherPawn != null)
+			var seen = new HashSet<Pawn>();
+			var kin = new List<RelationDto>();
+			var others = new List<RelationDto>();
+			foreach (Pawn other in SocialTargets(pawn))
 			{
-				rel.Other = r.otherPawn.LabelShortCap;
-				rel.Opinion = pawn.relations.OpinionOf(r.otherPawn);
+				if (other == null || other == pawn || !seen.Add(other)) continue;
+				PawnRelationDef rel = pawn.GetMostImportantRelation(other);
+				int opinion = pawn.relations.OpinionOf(other);
+				int theirs = 0;
+				if (other.RaceProps.Humanlike) theirs = other.relations.OpinionOf(pawn);
+				if (rel == null && opinion == 0 && theirs == 0) continue;
+
+				if (rel != null)
+					kin.Add(new RelationDto { Relation = rel.GetGenderSpecificLabel(other), Other = other.LabelShortCap, Opinion = opinion });
+				else
+					others.Add(new RelationDto { Relation = OpinionLabel(opinion), Other = other.LabelShortCap, Opinion = opinion });
 			}
-			relations.Add(rel);
+			entries.AddRange(kin.OrderByDescending(r => Math.Abs(r.Opinion)));
+			entries.AddRange(others.OrderByDescending(r => Math.Abs(r.Opinion)).Take(12));
+		}
+		else
+		{
+			foreach (DirectPawnRelation r in pawn.relations.DirectRelations)
+			{
+				if (r.otherPawn == null) continue;
+				entries.Add(new RelationDto { Relation = r.def.label, Other = r.otherPawn.LabelShortCap, Opinion = pawn.relations.OpinionOf(r.otherPawn) });
+			}
 		}
 
-		var s = new SocialDto { Relations = relations };
+		var s = new SocialDto { Relations = entries };
 		if (pawn.playerSettings?.Master != null) s.Master = pawn.playerSettings.Master.LabelShortCap;
 		return s;
+	}
+
+	// no formal relation: show an opinion-based label like the in-game social display
+	private static string OpinionLabel(int opinion)
+	{
+		if (opinion >= 20) return "Friend";
+		if (opinion <= -20) return "Rival";
+		return "Acquaintance";
+	}
+
+	// the pawns the in-game Social tab gathers: related and potentially-related (family, even derived or off-map)
+	// plus everyone on the pawn's own map
+	private static IEnumerable<Pawn> SocialTargets(Pawn pawn)
+	{
+		foreach (Pawn p in pawn.relations.RelatedPawns) yield return p;
+		foreach (Pawn p in pawn.relations.PotentiallyRelatedPawns) yield return p;
+		Map map = pawn.MapHeld;
+		if (map == null) yield break;
+		foreach (Pawn p in map.mapPawns.AllPawnsSpawned)
+		{
+			if (p.RaceProps.Humanlike) yield return p;
+		}
 	}
 
 	private static List<RecordDto> Records(Pawn pawn)
