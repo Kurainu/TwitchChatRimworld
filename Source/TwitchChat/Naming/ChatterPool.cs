@@ -135,6 +135,19 @@ internal static class ChatterPool
 		}
 	}
 
+	// Banned or timed out: off both lists. An already linked pawn keeps
+	// its name; after a timeout, the next message adds the chatter back.
+	public static void Remove(string login)
+	{
+		lock (gate)
+		{
+			consumed.RemoveAll(x => string.Equals(x, login, StringComparison.OrdinalIgnoreCase));
+			eternal.RemoveAll(x => string.Equals(x, login, StringComparison.OrdinalIgnoreCase));
+			displays.Remove(login);
+			userIds.Remove(login);
+		}
+	}
+
 	public static string PeekRandomEternal()
 	{
 		lock (gate)

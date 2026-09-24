@@ -13,6 +13,5 @@ internal static class Verse_Root_Shutdown
 	{
 		SnapshotPublisher.PurgeNow();
 		TwitchClient.Shutdown();
-		OverlayServer.Stop();
 	}
 }

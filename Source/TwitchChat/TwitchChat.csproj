@@ -29,16 +29,14 @@
     <ModFilesDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../modfiles/TwitchChatRimworld'))</ModFilesDir>
   </PropertyGroup>
 
-  <!-- Merge Newtonsoft into the mod assembly and mark its types internal. Only AfterTargets="Build"; the copy
-       target is chained via AfterTargets="ILRepackNewtonsoft" below. Having both AfterTargets and BeforeTargets
-       here made MSBuild schedule this twice, and the second pass re-ran ILRepack on its own merged output. -->
+  <!-- Merges Newtonsoft in as internal types. The empty ILRepack.targets
+       turns off the package's own auto-merge, which fails on Assembly-CSharp. -->
   <Target Name="ILRepackNewtonsoft" AfterTargets="Build">
     <ItemGroup>
       <IlrInput Include="$(TargetPath)" />
       <IlrInput Include="$(PkgNewtonsoft_Json)\lib\net45\Newtonsoft.Json.dll" />
-      <!-- Where ILRepack resolves the primary assembly's externals (kept external, only Newtonsoft is merged).
-           Pinned to the restored NuGet packages so it works on CI with no game install and doesn't depend on
-           @(ReferencePath) being populated this late in the build; ReferencePath is kept as a fallback. -->
+      <!-- Pinned to NuGet packages so CI resolves these without a game install.
+           ReferencePath can be empty this late, so it's only a fallback. -->
       <IlrLibDir Include="$(PkgKrafs_Rimworld_Ref)\ref\net472" />
       <IlrLibDir Include="$(PkgLib_Harmony)\lib\net472" />
       <IlrLibDir Include="@(ReferencePath->'%(RootDir)%(Directory)'->Distinct())" />

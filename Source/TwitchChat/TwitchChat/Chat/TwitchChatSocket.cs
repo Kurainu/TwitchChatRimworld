@@ -13,6 +13,10 @@ public readonly struct ChatLine
 {
 	public readonly string Login, Display, UserId, Message, Raw;
 	public readonly Emote[] Emotes;
+	// A ban or timeout of Login, not a message. Sharing the queue
+	// keeps an older message from re-adding the chatter after it.
+	public readonly bool Cleared;
+
 	public ChatLine(string login, string display, string userId, string message, string raw, Emote[] emotes)
 	{
 		Login = login;
@@ -21,10 +25,23 @@ public readonly struct ChatLine
 		Message = message;
 		Raw = raw;
 		Emotes = emotes;
+		Cleared = false;
+	}
+
+	public ChatLine(string clearedLogin)
+	{
+		Login = clearedLogin;
+		Display = null;
+		UserId = null;
+		Message = null;
+		Raw = null;
+		Emotes = null;
+		Cleared = true;
 	}
 }
 
-// anonymous read-only Twitch reader: a background thread enqueues PRIVMSGs, the game thread drains them; minimal IRC (CAP/NICK/JOIN/PING/RECONNECT)
+// Anonymous read-only Twitch reader. A background thread queues messages
+// and ban/timeout notices; the game thread drains them.
 public sealed class TwitchChatSocket : IDisposable
 {
 	private const string Endpoint = "wss://irc-ws.chat.twitch.tv:443";
@@ -206,6 +223,16 @@ public sealed class TwitchChatSocket : IDisposable
 			// server restart; drop the socket so the poller reconnects
 			Close();
 			break;
+
+		// "#channel :login" for a ban or timeout; with no login it's a
+		// full /clear, which says nothing about any one chatter.
+		case "CLEARCHAT":
+		{
+			string[] body = rest.Split(new[] { " :" }, 2, StringSplitOptions.None);
+			if (body.Length < 2 || body[1].Length == 0) break;
+			inbox.Enqueue(new ChatLine(body[1]));
+			break;
+		}
 
 		case "PRIVMSG":
 		{

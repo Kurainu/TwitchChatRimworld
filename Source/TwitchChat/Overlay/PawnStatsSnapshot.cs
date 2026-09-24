@@ -25,7 +25,6 @@ internal static class PawnStatsSnapshot
 		var snap = new SnapshotDto
 		{
 			Channel = TwitchClient.CurrentChannel ?? "",
-			ChannelId = TwitchClient.CurrentRoomId ?? "",
 		};
 
 		TwitchLinks store = TwitchLinks.Instance;
@@ -58,6 +57,7 @@ internal static class PawnStatsSnapshot
 			Login = login ?? "",
 			Uid = uid,
 			Display = ChatterPool.DisplayFor(login),
+			Portrait = PortraitService.Capture(pawn),
 			Name = pawn.LabelShortCap,
 			Kind = Kind(pawn),
 			Species = pawn.def.label,
@@ -78,6 +78,7 @@ internal static class PawnStatsSnapshot
 		if (pawn.story != null) p.Bio = Bio(pawn);
 		if (pawn.training != null) p.Training = Training(pawn);
 		if (pawn.relations != null) p.Social = Social(pawn);
+		if (pawn.needs?.mood != null) p.Thoughts = MoodThoughts(pawn);
 
 		return p;
 	}
@@ -244,6 +245,29 @@ internal static class PawnStatsSnapshot
 		{
 			if (p.RaceProps.Humanlike) yield return p;
 		}
+	}
+
+	// Mirrors the in-game mood card: distinct thought groups with their summed offset, positives first.
+	private static List<ThoughtDto> MoodThoughts(Pawn pawn)
+	{
+		var list = new List<ThoughtDto>();
+		ThoughtHandler thoughts = pawn.needs.mood.thoughts;
+
+		var groups = new List<Thought>();
+		thoughts.GetDistinctMoodThoughtGroups(groups);
+		var similar = new List<Thought>();
+		foreach (Thought group in groups)
+		{
+			thoughts.GetMoodThoughts(group, similar);
+			int offset = (int)Math.Round(thoughts.MoodOffsetOfGroup(group));
+			if (offset == 0) continue;
+
+			string label = group.LabelCap;
+			if (similar.Count > 1) label = label + " x" + similar.Count;
+			list.Add(new ThoughtDto { Label = label, Offset = offset });
+		}
+
+		return list.OrderByDescending(t => t.Offset).ToList();
 	}
 
 	private static List<RecordDto> Records(Pawn pawn)

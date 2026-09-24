@@ -187,6 +187,13 @@ internal static class TwitchClient
 
 	private static void HandleMessage(ChatLine line)
 	{
+		if (line.Cleared)
+		{
+			ChatterPool.Remove(line.Login);
+			if (Prefs.DevMode) Log.Message($"[Twitch Chat] {line.Login} banned or timed out, removed from the chatter pool");
+			return;
+		}
+
 		if (Prefs.DevMode)
         {
             Log.Message($"[Twitch Chat] recv login='{line.Login}' display='{line.Display}' " + string.Join(" | ", emotes.Parse(line.Message, line.Emotes).Select(seg => !seg.IsEmote ? $"text \"{seg.Text}\"" : seg.Image.Url != null ? $"emote {seg.Text} {seg.Image.Url}" : $"emote {seg.Text} unresolved")));

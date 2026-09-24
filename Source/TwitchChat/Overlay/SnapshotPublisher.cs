@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using TwitchChat.Chat;
 using TwitchChat.Settings;
 using UnityEngine;
@@ -10,44 +15,48 @@ using ModConfig = TwitchChat.Settings.Settings;
 
 namespace TwitchChat.Overlay;
 
-// Fire-and-forget push of the snapshot to the extension backend. Built on the game thread, POSTed off it.
-// Dev-only for now; no production backend exists yet.
+
 internal static class SnapshotPublisher
 {
 	private const string IngestUrl = "https://overlay.kurainu.de/ingest";
 	private const string PurgeUrl = "https://overlay.kurainu.de/purge";
+	private const string PortraitBase = "https://overlay.kurainu.de/portrait/";
 	private const float IntervalSec = 2f;
 
 	private static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+	private static readonly ConcurrentQueue<string> missingPortraits = new ConcurrentQueue<string>();
 	private static float lastSend;
 
 	public static void Tick()
 	{
-		if (!Prefs.DevMode) return;
+		if (string.IsNullOrEmpty(TwitchClient.CurrentRoomId)) return;
 		float now = Time.realtimeSinceStartup;
 		if (now - lastSend < IntervalSec) return;
 		lastSend = now;
 
-		string json = PawnStatsSnapshot.BuildJson();
 		string key = LoadedModManager.GetMod<TwitchChatSettingsMod>().GetSettings<ModConfig>().ingestKey ?? "";
-		ThreadPool.QueueUserWorkItem(_ => Post(json, key));
+		if (key.Length == 0) return;
+
+		while (missingPortraits.TryDequeue(out string name)) PortraitService.Forget(name);
+
+		string json = PawnStatsSnapshot.BuildJson();
+		var portraits = PortraitService.TakePending();
+		ThreadPool.QueueUserWorkItem(_ =>
+		{
+			if (portraits != null) PostPortraits(portraits, key);
+			Post(json, key);
+		});
 	}
 
-	// on a clean shutdown, drop this channel's snapshot so the overlay goes offline at once instead of
-	// showing the last state for the stale window. Synchronous with a short timeout: the process is exiting.
 	public static void PurgeNow()
 	{
-		string channelId = TwitchClient.CurrentRoomId;
-		if (string.IsNullOrEmpty(channelId)) return;
-
 		string key = LoadedModManager.GetMod<TwitchChatSettingsMod>().GetSettings<ModConfig>().ingestKey ?? "";
+		if (key.Length == 0) return;
+
 		try
 		{
-			var req = new HttpRequestMessage(HttpMethod.Post, PurgeUrl)
-			{
-				Content = new StringContent("{\"channelId\":\"" + channelId + "\"}", Encoding.UTF8, "application/json"),
-			};
-			if (key.Length > 0) req.Headers.Add("X-Ingest-Key", key);
+			var req = new HttpRequestMessage(HttpMethod.Post, PurgeUrl);
+			req.Headers.Add("X-Ingest-Key", key);
 			using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
 			{
 				http.SendAsync(req, cts.Token).GetAwaiter().GetResult();
@@ -65,9 +74,32 @@ internal static class SnapshotPublisher
 			{
 				Content = new StringContent(json, Encoding.UTF8, "application/json"),
 			};
-			if (key.Length > 0) req.Headers.Add("X-Ingest-Key", key);
-			http.SendAsync(req).GetAwaiter().GetResult();
+			req.Headers.Add("X-Ingest-Key", key);
+			using (HttpResponseMessage resp = http.SendAsync(req).GetAwaiter().GetResult())
+			{
+				if (resp.StatusCode != HttpStatusCode.OK) return;
+				string body = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+				foreach (JToken name in JObject.Parse(body)["missing"]) missingPortraits.Enqueue((string)name);
+			}
 		}
 		catch { }
+	}
+
+	private static void PostPortraits(List<PendingPortrait> items, string key)
+	{
+		foreach (PendingPortrait item in items)
+		{
+			try
+			{
+				var req = new HttpRequestMessage(HttpMethod.Post, PortraitBase + item.Name)
+				{
+					Content = new ByteArrayContent(item.Png),
+				};
+				req.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+				req.Headers.Add("X-Ingest-Key", key);
+				http.SendAsync(req).GetAwaiter().GetResult();
+			}
+			catch { }
+		}
 	}
 }

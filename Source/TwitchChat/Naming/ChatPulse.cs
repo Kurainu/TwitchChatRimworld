@@ -24,7 +24,6 @@ public class ChatPulse : GameComponent
 	// runs every frame, including while paused, so the overlay stays live when the player pauses to watch it
 	public override void GameComponentUpdate()
 	{
-		OverlayServer.Tick();
 		SnapshotPublisher.Tick();
 	}
 }
