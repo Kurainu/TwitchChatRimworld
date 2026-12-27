@@ -75,4 +75,10 @@
   <TwitchChat_Set_BlacklistRemoveBtn>Entfernen</TwitchChat_Set_BlacklistRemoveBtn>
   <TwitchChat_Set_BlacklistEmpty>Niemand ist gesperrt.</TwitchChat_Set_BlacklistEmpty>
 
+  <TwitchChat_Set_ExtHeader>Twitch-Extension</TwitchChat_Set_ExtHeader>
+  <TwitchChat_Set_IngestKey>Ingest-Key</TwitchChat_Set_IngestKey>
+  <TwitchChat_Set_IngestKeyShow>Anzeigen</TwitchChat_Set_IngestKeyShow>
+  <TwitchChat_Set_IngestKeyHide>Verbergen</TwitchChat_Set_IngestKeyHide>
+  <TwitchChat_Set_IngestKeyDesc>Kopiere den Key auf der Config-Seite und füge ihn hier ein.</TwitchChat_Set_IngestKeyDesc>
+
 </LanguageData>

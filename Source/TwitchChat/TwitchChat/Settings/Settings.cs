@@ -35,6 +35,9 @@ public class Settings : ModSettings
 	public List<string> blacklist = new List<string>();
 	public bool ignoreServiceBots = true;
 
+	// Twitch extension: per-channel ingest key from the extension's pairing panel.
+	public string ingestKey;
+
 	public override void ExposeData()
 	{
 		Scribe_Values.Look(ref twitchChannel, "twitchChannel");
@@ -56,6 +59,8 @@ public class Settings : ModSettings
 
 		Scribe_Collections.Look(ref blacklist, "blacklist", LookMode.Value);
 		Scribe_Values.Look(ref ignoreServiceBots, "ignoreServiceBots", defaultValue: true);
+
+		Scribe_Values.Look(ref ingestKey, "ingestKey");
 
 		if (Scribe.mode == LoadSaveMode.LoadingVars)
 		{

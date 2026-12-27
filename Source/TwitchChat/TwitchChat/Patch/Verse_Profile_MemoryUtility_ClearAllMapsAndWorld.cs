@@ -1,4 +1,5 @@
 using TwitchChat.Interface;
+using TwitchChat.Overlay;
 using HarmonyLib;
 using Verse.Profile;
 
@@ -11,5 +12,7 @@ internal static class Verse_Profile_MemoryUtility_ClearAllMapsAndWorld
 	private static void Prefix()
 	{
 		Bubbler.Clear();
+		SnapshotPublisher.PurgeNow();
+		PortraitService.Reset();
 	}
 }

@@ -11,19 +11,37 @@ namespace TwitchChat.Chat;
 // one parsed chat line, read thread to game thread; Emotes is null when the line had no emote tag (the common case)
 public readonly struct ChatLine
 {
-	public readonly string Login, Display, Message, Raw;
+	public readonly string Login, Display, UserId, Message, Raw;
 	public readonly Emote[] Emotes;
-	public ChatLine(string login, string display, string message, string raw, Emote[] emotes)
+	// A ban or timeout of Login, not a message. Sharing the queue
+	// keeps an older message from re-adding the chatter after it.
+	public readonly bool Cleared;
+
+	public ChatLine(string login, string display, string userId, string message, string raw, Emote[] emotes)
 	{
 		Login = login;
 		Display = display;
+		UserId = userId;
 		Message = message;
 		Raw = raw;
 		Emotes = emotes;
+		Cleared = false;
+	}
+
+	public ChatLine(string clearedLogin)
+	{
+		Login = clearedLogin;
+		Display = null;
+		UserId = null;
+		Message = null;
+		Raw = null;
+		Emotes = null;
+		Cleared = true;
 	}
 }
 
-// anonymous read-only Twitch reader: a background thread enqueues PRIVMSGs, the game thread drains them; minimal IRC (CAP/NICK/JOIN/PING/RECONNECT)
+// Anonymous read-only Twitch reader. A background thread queues messages
+// and ban/timeout notices; the game thread drains them.
 public sealed class TwitchChatSocket : IDisposable
 {
 	private const string Endpoint = "wss://irc-ws.chat.twitch.tv:443";
@@ -206,6 +224,16 @@ public sealed class TwitchChatSocket : IDisposable
 			Close();
 			break;
 
+		// "#channel :login" for a ban or timeout; with no login it's a
+		// full /clear, which says nothing about any one chatter.
+		case "CLEARCHAT":
+		{
+			string[] body = rest.Split(new[] { " :" }, 2, StringSplitOptions.None);
+			if (body.Length < 2 || body[1].Length == 0) break;
+			inbox.Enqueue(new ChatLine(body[1]));
+			break;
+		}
+
 		case "PRIVMSG":
 		{
 			// rest = "#channel :message text"; split the trailing message off the first " :"
@@ -213,9 +241,10 @@ public sealed class TwitchChatSocket : IDisposable
 			string message = body.Length > 1 ? body[1] : "";
 			string login = NickOf(parts[0]);
 			string display = tags != null && !string.IsNullOrEmpty(tags.DisplayName) ? tags.DisplayName : login;
+			string userId = tags?.UserId;
 			List<Emote> spans = tags?.Emotes;
 			Emote[] emotes = spans != null && spans.Count > 0 ? spans.ToArray() : null;
-			inbox.Enqueue(new ChatLine(login, display, message, raw, emotes));
+			inbox.Enqueue(new ChatLine(login, display, userId, message, raw, emotes));
 			while (inbox.Count > MaxQueued && inbox.TryDequeue(out _)) { } // drop oldest if the drain fell behind
 			break;
 		}

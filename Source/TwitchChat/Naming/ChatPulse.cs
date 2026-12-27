@@ -1,4 +1,5 @@
 using TwitchChat.Chat;
+using TwitchChat.Overlay;
 using Verse;
 
 namespace TwitchChat.Naming;
@@ -18,5 +19,11 @@ public class ChatPulse : GameComponent
 	public override void GameComponentTick()
 	{
 		ChatNamer.Tick();
+	}
+
+	// runs every frame, including while paused, so the overlay stays live when the player pauses to watch it
+	public override void GameComponentUpdate()
+	{
+		SnapshotPublisher.Tick();
 	}
 }

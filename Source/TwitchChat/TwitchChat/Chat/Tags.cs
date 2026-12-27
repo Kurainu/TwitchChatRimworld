@@ -20,6 +20,7 @@ public sealed class Tags
 	public Tags(string blob) => raw = Parse(blob);
 
 	public string DisplayName => Get("display-name");
+	public string UserId => Get("user-id");
 	public string Color => Get("color");
 	public bool IsMod => Get("mod") == "1";
 	public bool IsVip => Get("vip") == "1";

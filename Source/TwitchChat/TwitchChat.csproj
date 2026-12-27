@@ -15,9 +15,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.6.4871" />
-    <PackageReference Include="Lib.Harmony" Version="2.3.6" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.6.4871" GeneratePathProperty="true" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" PrivateAssets="all" ExcludeAssets="runtime" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- Bundled and internalized into TwitchChat.dll (see ILRepackNewtonsoft) -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" GeneratePathProperty="true" />
+    <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.46" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- modfiles/TwitchChatRimworld is the drop-in mod folder (About, Languages, 1.6, ...). Drop the
@@ -26,7 +29,31 @@
     <ModFilesDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../modfiles/TwitchChatRimworld'))</ModFilesDir>
   </PropertyGroup>
 
-  <Target Name="CopyAssemblyToModFiles" AfterTargets="Build">
+  <!-- Merges Newtonsoft in as internal types. The empty ILRepack.targets
+       turns off the package's own auto-merge, which fails on Assembly-CSharp. -->
+  <Target Name="ILRepackNewtonsoft" AfterTargets="Build">
+    <ItemGroup>
+      <IlrInput Include="$(TargetPath)" />
+      <IlrInput Include="$(PkgNewtonsoft_Json)\lib\net45\Newtonsoft.Json.dll" />
+      <!-- Pinned to NuGet packages so CI resolves these without a game install.
+           ReferencePath can be empty this late, so it's only a fallback. -->
+      <IlrLibDir Include="$(PkgKrafs_Rimworld_Ref)\ref\net472" />
+      <IlrLibDir Include="$(PkgLib_Harmony)\lib\net472" />
+      <IlrLibDir Include="@(ReferencePath->'%(RootDir)%(Directory)'->Distinct())" />
+      <IlrLibDir Include="$(TargetDir)" />
+    </ItemGroup>
+    <ILRepack
+      Internalize="true"
+      Parallel="true"
+      DebugInfo="false"
+      InputAssemblies="@(IlrInput)"
+      TargetKind="Dll"
+      LibraryPath="@(IlrLibDir)"
+      OutputFile="$(TargetPath)" />
+    <Message Importance="high" Text="[TwitchChat] merged Newtonsoft (internal) into $(TargetFileName)" />
+  </Target>
+
+  <Target Name="CopyAssemblyToModFiles" AfterTargets="ILRepackNewtonsoft">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModFilesDir)/1.6/Assemblies" SkipUnchangedFiles="false" />
     <Message Importance="high" Text="[TwitchChat] $(TargetFileName) -&gt; $(ModFilesDir)/1.6/Assemblies" />
   </Target>
